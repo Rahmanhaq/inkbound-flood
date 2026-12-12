@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INKBOUND FLOOD — chart a drowning labyrinth before the tide takes the map</title>
+<style>
+  :root {
+    --ink: #10222e; --parchment: #f3e5c3; --gold: #f2b544; --teal: #2ec4b6;
+    --deep: #07141f; --panel: rgba(9, 30, 43, .92); --line: rgba(243, 229, 195, .28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #04101a; overflow: hidden;
+    font-family: Georgia, 'Times New Roman', serif; color: var(--parchment); }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center;
+    background: radial-gradient(1200px 700px at 50% 38%, #123447 0%, #04101a 70%); }
+  #frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; }
+  canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    border-radius: 10px; box-shadow: 0 24px 80px rgba(0,0,0,.65); touch-action: none; }
+  .overlay { position: absolute; inset: 0; display: none; place-items: center; z-index: 5;
+    background: linear-gradient(180deg, rgba(4,16,26,.18), rgba(4,16,26,.55)); border-radius: 10px; }
+  .overlay.show { display: grid; }
+  .card { width: min(860px, 92%); max-height: 94%; overflow: auto; text-align: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 26px 38px 24px; box-shadow: 0 18px 60px rgba(0,0,0,.55); }
+  .card.title-card { background: linear-gradient(180deg, rgba(7,26,39,.80), rgba(7,26,39,.90)); }
+  h1 { margin: 0; font-size: clamp(38px, 6.2vw, 76px); letter-spacing: .14em; line-height: 1.02;
+    color: var(--parchment); text-shadow: 0 3px 0 #7a4b12, 0 10px 34px rgba(46,196,182,.35); }
+  h1 .flood { color: var(--teal); }
+  h2 { margin: 0 0 6px; font-size: clamp(26px, 3.6vw, 44px); letter-spacing: .08em; }
+  .tagline { margin: 10px auto 4px; font-size: clamp(15px, 1.7vw, 21px); font-style: italic; color: #d9e8dd; max-width: 720px; }
+  .depth { margin: 12px auto 2px; font-size: clamp(13px, 1.45vw, 17px); color: var(--gold); letter-spacing: .04em; }
+  .how { margin: 14px auto 4px; max-width: 760px; font-size: clamp(13px, 1.5vw, 17px); line-height: 1.5; color: #e8f0e4; }
+  .how b { color: var(--gold); } .how .teal { color: var(--teal); font-weight: bold; }
+  .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  button { font-family: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+    background: #123a4f; color: var(--parchment); padding: 12px 20px; font-size: clamp(14px, 1.6vw, 19px);
+    letter-spacing: .03em; transition: transform .08s, background .15s; }
+  button:hover { background: #1a4f68; transform: translateY(-1px); }
+  button.primary { background: linear-gradient(180deg, #f6c453, #d98e1f); color: #2a1a05; font-weight: bold; border-color: #ffe1a0; }
+  button.primary:hover { background: linear-gradient(180deg, #ffd06b, #eaa32c); }
+  button.selected { outline: 2px solid var(--teal); background: #175263; }
+  button small { display: block; font-size: .72em; opacity: .85; margin-top: 3px; letter-spacing: 0; }
+  .diff-row button { padding: 8px 16px; font-size: clamp(12px, 1.3vw, 15px); }
+  .stats { display: flex; gap: 26px; justify-content: center; flex-wrap: wrap; margin: 14px 0 4px; }
+  .stats div { min-width: 96px; }
+  .stats .v { font-size: clamp(24px, 3vw, 38px); color: var(--gold); font-weight: bold; }
+  .stats .k { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #bcd3c8; }
+  .medal { font-size: clamp(30px, 4vw, 52px); margin: 2px 0; }
+  .wing-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 16px auto 4px; max-width: 720px; }
+  .wing-cell { border: 1px solid var(--line); border-radius: 9px; padding: 8px 4px; background: rgba(18,58,79,.55);
+    font-size: 12px; line-height: 1.35; }
+  .wing-cell .n { font-size: 17px; font-weight: bold; color: var(--parchment); }
+  .wing-cell.locked { opacity: .42; }
+  .wing-cell .m-gold { color: #ffd700; } .wing-cell .m-silver { color: #e8eef2; } .wing-cell .m-bronze { color: #e09a5a; }
+  .keys { margin-top: 14px; font-size: clamp(12px, 1.3vw, 15px); color: #bcd3c8; }
+  .keys b { color: var(--parchment); background: rgba(243,229,195,.14); border: 1px solid var(--line);
+    border-radius: 5px; padding: 1px 7px; font-weight: normal; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="game" width="1280" height="720"
+      aria-label="Inkbound Flood: a cartographer charts a drowning labyrinth. Move with WASD or arrow keys, find the brass key, reach the lit gate before the tide fills the wing."></canvas>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section class="overlay show" id="titleScreen">
+      <div class="card title-card">
+        <h1>INKBOUND <span class="flood">FLOOD</span></h1>
+        <p class="tagline">You are the last cartographer of a drowning chart-house. Chart each flooded wing in ink, steal its brass key, and reach the lit gate before the tide takes the map.</p>
+        <p class="depth">12 flooded wings &middot; 3 warden kinds on patrol &middot; 3 modes &middot; 36 medals &middot; an ink map that fills as you walk</p>
+        <p class="how"><b>WASD / arrows</b> or <b>click a cell</b> to walk. Your <span class="teal">ink map fills in</span> as you explore &mdash; the parchment at right is your chart. Grab the <b>brass key</b>, mind the <b>wardens</b> and their lantern cones, gather loose <b>chart pages</b>, and escape through the <b>lit gate</b> while the <span class="teal">tide rises</span>. Every run is timed and counted.</p>
+        <div class="row">
+          <button class="primary" id="btnStory">Chart the 12 Wings<small>Story &mdash; wing by wing, medals for speed</small></button>
+          <button id="btnTrial">Time Trial<small>One great chart, 2:00 on the tide-clock</small></button>
+          <button id="btnEndless">Endless Charts<small>Bigger wings, rising water, no last page</small></button>
+        </div>
+        <div class="row diff-row" id="diffRow">
+          <button data-diff="calm">Calm Tide</button>
+          <button data-diff="standard" class="selected">Standard Tide</button>
+          <button data-diff="flood">Flood Tide</button>
+        </div>
+        <p class="keys"><b>P</b> pause &nbsp;<b>R</b> restart wing &nbsp;<b>M</b> mute &nbsp;<b>H</b> help &nbsp;<b>Enter</b> begin</p>
+      </div>
+    </section>
+
+    <section class="overlay" id="endScreen">
+      <div class="card">
+        <div class="medal" id="endMedal"></div>
+        <h2 id="endTitle">Wing Charted</h2>
+        <p class="tagline" id="endText"></p>
+        <div class="stats">
+          <div><div class="v" id="endTime">00:00</div><div class="k">Run time</div></div>
+          <div><div class="v" id="endSteps">0</div><div class="k">Steps</div></div>
+          <div><div class="v" id="endPages">0/3</div><div class="k">Chart pages</div></div>
+          <div><div class="v" id="endScore">0</div><div class="k">Score</div></div>
+        </div>
+        <div class="wing-grid" id="wingGrid"></div>
+        <div class="row">
+          <button class="primary" id="btnNext">Next Wing</button>
+          <button id="btnRetry">Chart It Again</button>
+          <button id="btnTitle">Title</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="overlay" id="helpScreen">
+      <div class="card">
+        <h2>The Cartographer&rsquo;s Handbook</h2>
+        <p class="how"><b>Goal:</b> take the brass key, then reach the lit gate. The gate stays locked without the key &mdash; the objective line and compass needle always point to your current goal.</p>
+        <p class="how"><b>The ink map:</b> cells you have seen are inked onto the parchment chart. Dark cells are uncharted. Loose chart pages (+150) hide in dead ends; the key is worth +100.</p>
+        <p class="how"><b>Wardens:</b> Patrollers walk a fixed round, Hunters chase when you are near, Sentinels guard the key and gate. Their lantern cones show where they look. Caught = one heart lost and back to the sluice steps. Three hearts per run.</p>
+        <p class="how"><b>The tide:</b> water creeps up from the south sluices. Wading slows you; if the tide fills the wing, the chart is lost. Beat par time for gold &mdash; 12 wings, 36 medals.</p>
+        <p class="keys"><b>WASD / arrows</b> walk &nbsp;<b>click</b> walk there &nbsp;<b>P</b> pause &nbsp;<b>R</b> restart &nbsp;<b>M</b> mute</p>
+        <div class="row"><button class="primary" id="btnHelpClose">Back to the Flood</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
