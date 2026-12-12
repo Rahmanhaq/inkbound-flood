@@ -33,3 +33,22 @@ keyboard + click-to-walk + touch swipe/pad, pause/restart/mute/handbook.
 - .makefun/owner.json already holds the keypair-2 wallet address.
 - No freshness anchor: worker must not touch keypair-2, so this is a
   repo_url entry (thinking_fresh only gates source bundles).
+
+## v2 iteration (12 Dec 2026 ~19:20 WIB, local commit only — not pushed/submitted)
+Judge-view fix: the v1 cover was the title overlay, so the maze, lit exit,
+ink map and timed/counted HUD only peeked from behind the panel — yet the
+cover is the largest image on the judge's contact sheet. v2 changes:
+- New staged shot `hero` (wing 9, key held, EXIT lit, ink map 57% charted,
+  3 wardens, tide rising) is now `1-cover.jpg`; the title screen moves to
+  `2-title.jpg`, ink-map play to `3-ink-map.jpg`, charted/atlas stays 4th.
+  shots.json updated to match. All four re-rendered 1280x720 JPEG,
+  154-182 KiB (< 256 KiB).
+- KEY / GATE / EXIT / IN labels are now bold 14px on dark pills
+  (labelPill in game/src/main.js), readable when shrunk to thumbnail size;
+  previously ~10px plain text in large wings.
+- Inline SVG favicon (data URI) in game/index.html; console now clean.
+Tests re-run: solvability 140/140 (3 modes x wings x 5 seeds, exit/key/pages
+BFS-reachable, warden posts placed); headless playthrough title -> wing 1
+key (47 steps) -> exit -> complete, gold medal, score 1068, 60 steps ->
+next wing -> R restart -> pause; tide-out game over -> retry; Time Trial
+and Endless start clean; zero console errors; dossier byte-identical x2.

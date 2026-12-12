@@ -474,6 +474,21 @@ function drawMaze() {
   ctx.restore();
 }
 
+// A bold label on a dark pill, sized to stay readable when the whole
+// 1280x720 frame is shrunk to a thumbnail: KEY, GATE/EXIT and IN must
+// read at a glance, even in the largest wings where cells are small.
+function labelPill(text, x, y, colour) {
+  const size = 14;
+  ctx.font = `bold ${size}px Georgia`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 12;
+  ctx.fillStyle = 'rgba(6,18,28,0.82)';
+  roundRect(x - w / 2, y - size * 0.72, w, size * 1.44, size * 0.72); ctx.fill();
+  ctx.strokeStyle = colour; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = colour;
+  ctx.fillText(text, x, y + 1);
+}
+
 function drawFurniture(cs, ox, oy) {
   const f = game.furniture;
   const at = (cell) => ({ x: ox + (cell.x + 0.5) * cs, y: oy + (cell.y + 0.5) * cs });
@@ -482,9 +497,7 @@ function drawFurniture(cs, ox, oy) {
   let c = at(f.start);
   ctx.fillStyle = 'rgba(46,196,182,0.25)';
   roundRect(c.x - cs * 0.4, c.y - cs * 0.4, cs * 0.8, cs * 0.8, 5); ctx.fill();
-  ctx.fillStyle = '#bff3ec'; ctx.font = `bold ${Math.max(11, cs * 0.42)}px Georgia`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('IN', c.x, c.y + 1);
+  labelPill('IN', c.x, c.y, '#bff3ec');
 
   // Loose chart pages.
   for (const page of f.pages) {
@@ -518,9 +531,7 @@ function drawFurniture(cs, ox, oy) {
     ctx.moveTo(cs * 0.33, 0); ctx.lineTo(cs * 0.33, cs * 0.2);
     ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = 'rgba(242,181,68,0.9)';
-    ctx.font = `bold ${Math.max(10, cs * 0.34)}px Georgia`;
-    ctx.fillText('KEY', c.x, f.key.y === 0 ? c.y + cs * 0.62 : c.y - cs * 0.52);
+    labelPill('KEY', c.x, f.key.y === 0 ? c.y + cs * 0.72 : c.y - cs * 0.62, '#ffd98a');
   }
 
   // The lit gate: a glowing sluice arch, chained until the key turns.
@@ -541,9 +552,8 @@ function drawFurniture(cs, ox, oy) {
     ctx.lineTo(c.x + i * cs * 0.2, c.y + cs * 0.36);
     ctx.stroke();
   }
-  ctx.fillStyle = open ? '#bff3ec' : '#ffe1a0';
-  ctx.font = `bold ${Math.max(10, cs * 0.36)}px Georgia`;
-  ctx.fillText(open ? 'EXIT' : 'GATE', c.x, f.exit.y === 0 ? c.y + cs * 0.78 : c.y - cs * 0.68);
+  labelPill(open ? 'EXIT' : 'GATE', c.x, f.exit.y === 0 ? c.y + cs * 0.86 : c.y - cs * 0.76,
+    open ? '#7dfcd9' : '#ffe1a0');
   if (!open) {
     ctx.fillStyle = '#f2b544';
     ctx.beginPath(); ctx.arc(c.x, c.y + cs * 0.05, cs * 0.15, 0, Math.PI * 2); ctx.fill();
@@ -1032,8 +1042,10 @@ document.getElementById('diffRow').addEventListener('click', (event) => {
 });
 
 // ------------------------------------------------------------- staged shots
-// ?shot=cover|play|warden|complete renders a real, deterministic moment of
-// the game for screenshots: same code, same maze, a run already in progress.
+// ?shot=hero|cover|play|warden|complete renders a real, deterministic moment
+// of the game for screenshots: same code, same maze, a run in progress.
+// The hero shot is the cover: the whole game at a glance — maze, lit EXIT,
+// ink map filling in, wardens, tide, and a run timed and counted.
 
 function walkAlong(path, fraction) {
   const upto = Math.max(1, Math.floor(path.length * fraction));
@@ -1074,7 +1086,32 @@ function stageShot(name) {
     return;
   }
   hideOverlays();
-  if (name === 'play') {
+  if (name === 'hero') {
+    game.difficulty = 'standard';
+    startWing(8); // The Flooded Athenaeum: 25x17, 3 wardens
+    const f = game.furniture;
+    const { parent } = bfs(game.maze, f.start.x, f.start.y);
+    walkAlong(pathTo(game.maze, parent, f.key.x, f.key.y), 0.92);
+    f.key.taken = true; game.hasKey = true;
+    const { parent: toGate } = bfs(game.maze, game.player.x, game.player.y);
+    walkAlong(pathTo(game.maze, toGate, f.exit.x, f.exit.y), 0.5);
+    game.time = 118; game.tide = 0.52; game.pages = 2;
+    f.pages[0].taken = true; f.pages[1].taken = true;
+    game.runScore = 1240; game.hearts = 3;
+    game.steps = 147; game.totalSteps = 147;
+    // The Hunter closes in, lantern cone on the cartographer.
+    const hunter = game.wardens[1] || game.wardens[0];
+    if (hunter) {
+      const near = neighbours(game.maze, game.player.x, game.player.y)[0];
+      if (near) {
+        hunter.x = near.x; hunter.y = near.y; hunter.px = near.x; hunter.py = near.y;
+        hunter.fromX = near.x; hunter.fromY = near.y;
+        hunter.facing = { dx: Math.sign(game.player.x - near.x), dy: Math.sign(game.player.y - near.y) };
+        hunter.alert = 1;
+      }
+    }
+    say('Brass key in hand (+100) — now reach the lit gate!', 99);
+  } else if (name === 'play') {
     game.difficulty = 'standard';
     startWing(3); // Saltmarsh Vault: 19x13, 2 wardens
     const f = game.furniture;
