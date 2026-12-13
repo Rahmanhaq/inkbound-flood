@@ -458,6 +458,18 @@ function drawMaze() {
         ctx.moveTo(px + 2, wy);
         ctx.quadraticCurveTo(px + cs / 2, wy - 3, px + cs - 2, wy);
         ctx.stroke();
+        // Foam crest where the flood front meets dry floor: the rising
+        // tide reads as a moving shoreline, not a flat blue wash.
+        const dry = (nx, ny) => nx < 0 || ny < 0 || nx >= cols || ny >= rows || !cellFlooded(nx, ny);
+        if (dry(x, y - 1)) {
+          ctx.strokeStyle = 'rgba(230,250,255,0.85)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          const fy = py + cs * 0.16 + Math.sin(game.animT * 3 + x * 1.7) * 1.6;
+          ctx.moveTo(px + 1, fy);
+          ctx.quadraticCurveTo(px + cs / 2, fy - cs * 0.14, px + cs - 1, fy);
+          ctx.stroke();
+        }
       }
     }
   }
@@ -470,8 +482,6 @@ function drawMaze() {
     ctx.fillStyle = `rgba(46,196,182,${0.34 * (1 - age / 14)})`;
     ctx.beginPath(); ctx.arc(c.x, c.y, cs * 0.13, 0, Math.PI * 2); ctx.fill();
   }
-
-  drawFurniture(cs, ox, oy);
 
   // Walls: thick ink strokes, charted walls brighter than uncharted.
   ctx.lineCap = 'round';
@@ -490,6 +500,8 @@ function drawMaze() {
     }
   }
 
+  // Furniture after walls so KEY/GATE/SLUICE labels are never crossed out.
+  drawFurniture(cs, ox, oy);
   for (const w of game.wardens) drawWarden(w, cs, ox, oy);
   drawPlayer(cs, ox, oy);
 
@@ -506,12 +518,11 @@ function drawMaze() {
 // A bold label on a dark pill, sized to stay readable when the whole
 // 1280x720 frame is shrunk to a thumbnail: KEY, GATE/EXIT and IN must
 // read at a glance, even in the largest wings where cells are small.
-function labelPill(text, x, y, colour) {
-  const size = 14;
-  x = Math.max(70, Math.min(788, x)); // never clip against the maze frame
+function labelPill(text, x, y, colour, size = 14) {
   ctx.font = `bold ${size}px Georgia`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 12;
+  x = Math.max(44 + w / 2, Math.min(856 - w / 2, x)); // never clip the frame
   ctx.fillStyle = 'rgba(6,18,28,0.82)';
   roundRect(x - w / 2, y - size * 0.72, w, size * 1.44, size * 0.72); ctx.fill();
   ctx.strokeStyle = colour; ctx.lineWidth = 1.4; ctx.stroke();
@@ -551,7 +562,7 @@ function drawFurniture(cs, ox, oy) {
     ctx.fillStyle = sluice.turned ? '#5f7d86' : '#ffd66e';
     ctx.beginPath(); ctx.arc(0, 0, cs * 0.11, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    if (!sluice.turned) labelPill('SLUICE', c.x, c.y - cs * 0.72, '#9fe8f5');
+    if (!sluice.turned) labelPill('SLUICE', c.x, c.y - cs * 0.98, '#9fe8f5');
   }
 
   // Loose chart pages.
@@ -586,23 +597,36 @@ function drawFurniture(cs, ox, oy) {
     ctx.moveTo(cs * 0.33, 0); ctx.lineTo(cs * 0.33, cs * 0.2);
     ctx.stroke();
     ctx.restore();
-    labelPill('KEY', c.x, f.key.y === 0 ? c.y + cs * 0.72 : c.y - cs * 0.62, '#ffd98a');
+    labelPill('KEY', c.x, f.key.y === 0 ? c.y + cs * 0.85 : c.y - cs * 0.8, '#ffd98a', 16);
   }
 
   // The lit gate: a glowing sluice arch, chained until the key turns.
   // A beacon beam rises from it so the way out reads across the whole wing.
   c = at(f.exit);
   const open = game.hasKey;
-  const beam = ctx.createLinearGradient(c.x, c.y - cs * 4.2, c.x, c.y);
+  // Beam reaches into the maze (down from a north gate, up from a south one)
+  // so it is never clipped by the frame.
+  const beamDir = f.exit.y < game.maze.rows / 2 ? 1 : -1;
+  const beamH = cs * 6.4;
+  const beam = ctx.createLinearGradient(c.x, c.y + beamDir * beamH, c.x, c.y);
   beam.addColorStop(0, 'rgba(46,230,190,0)');
-  beam.addColorStop(1, open ? 'rgba(46,230,190,0.34)' : 'rgba(242,181,68,0.26)');
+  beam.addColorStop(1, open ? 'rgba(46,230,190,0.5)' : 'rgba(242,181,68,0.38)');
   ctx.fillStyle = beam;
   ctx.beginPath();
-  ctx.moveTo(c.x - cs * 0.16, c.y);
-  ctx.lineTo(c.x - cs * 0.85, c.y - cs * 4.2);
-  ctx.lineTo(c.x + cs * 0.85, c.y - cs * 4.2);
-  ctx.lineTo(c.x + cs * 0.16, c.y);
+  ctx.moveTo(c.x - cs * 0.2, c.y);
+  ctx.lineTo(c.x - cs * 1.25, c.y + beamDir * beamH);
+  ctx.lineTo(c.x + cs * 1.25, c.y + beamDir * beamH);
+  ctx.lineTo(c.x + cs * 0.2, c.y);
   ctx.closePath(); ctx.fill();
+  // Sparkles climbing the beam so the way out shimmers across the wing.
+  ctx.fillStyle = open ? 'rgba(160,255,230,0.9)' : 'rgba(255,220,150,0.9)';
+  for (let i = 0; i < 7; i++) {
+    const t = ((game.animT * 0.24 + i / 7) % 1);
+    const sx = c.x + Math.sin(i * 2.4 + game.animT) * cs * (0.2 + t * 0.8);
+    ctx.beginPath();
+    ctx.arc(sx, c.y + beamDir * t * beamH, 2.4 - t * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const glow = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, cs * 1.5);
   glow.addColorStop(0, open ? 'rgba(46,230,190,0.75)' : 'rgba(242,181,68,0.55)');
   glow.addColorStop(1, 'rgba(46,230,190,0)');
@@ -618,8 +642,8 @@ function drawFurniture(cs, ox, oy) {
     ctx.lineTo(c.x + i * cs * 0.2, c.y + cs * 0.36);
     ctx.stroke();
   }
-  labelPill(open ? 'EXIT' : 'GATE', c.x, f.exit.y === 0 ? c.y + cs * 0.86 : c.y - cs * 0.76,
-    open ? '#7dfcd9' : '#ffe1a0');
+  labelPill(open ? 'EXIT' : 'GATE', c.x, f.exit.y === 0 ? c.y + cs * 0.95 : c.y - cs * 0.85,
+    open ? '#7dfcd9' : '#ffe1a0', 17);
   if (!open) {
     ctx.fillStyle = '#f2b544';
     ctx.beginPath(); ctx.arc(c.x, c.y + cs * 0.05, cs * 0.15, 0, Math.PI * 2); ctx.fill();
@@ -632,7 +656,18 @@ function drawPlayer(cs, ox, oy) {
   const p = game.player;
   const x = ox + (p.px + 0.5) * cs, y = oy + (p.py + 0.5) * cs;
   const blink = p.invuln > 0 && Math.floor(game.animT * 9) % 2 === 0;
+  // Gold hero ring: the cartographer must be findable in one glance,
+  // even shrunk to a thumbnail in the largest wing.
+  const ringR = cs * (0.52 + 0.05 * Math.sin(game.animT * 4));
+  ctx.strokeStyle = 'rgba(255,214,110,0.95)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, ringR, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,214,110,0.35)';
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(x, y, ringR + 4, 0, Math.PI * 2); ctx.stroke();
+  labelPill('YOU', x, y - cs * 0.95, '#ffe9a8', 13);
   ctx.save();
+  ctx.translate(x, y); ctx.scale(1.22, 1.22); ctx.translate(-x, -y);
   ctx.globalAlpha = blink ? 0.35 : 1;
   // Shadow + cloak.
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -686,7 +721,9 @@ function drawWarden(w, cs, ox, oy) {
   ctx.restore();
 
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(x, y + cs * 0.34, cs * 0.3, cs * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y + cs * 0.38, cs * 0.34, cs * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(1.14, 1.14); ctx.translate(-x, -y);
   ctx.fillStyle = colours[w.kind];
   ctx.beginPath();
   ctx.moveTo(x, y - cs * 0.44);
@@ -710,8 +747,9 @@ function drawWarden(w, cs, ox, oy) {
     ctx.fillStyle = '#ff6b4a';
     ctx.font = `bold ${Math.max(18, cs * 0.7)}px Georgia`;
     ctx.textAlign = 'center';
-    ctx.fillText('!', x, y - cs * 0.68);
+    ctx.fillText('!', x, y - cs * 0.72);
   }
+  ctx.restore();
 }
 
 function drawHud() {
@@ -777,6 +815,11 @@ function drawPanel() {
   const objective = game.hasKey ? 'Reach the lit gate!' : 'Find the brass key';
   ctx.fillStyle = '#f6c453'; ctx.font = 'bold 20px Georgia';
   ctx.fillText(`➤ ${objective}`, x + 18, mapBox.y + mapBox.h + 52);
+  // Honest distance: real corridor steps to the goal, counted by BFS.
+  const goalDist = bfs(game.maze, game.player.x, game.player.y)
+    .dist[target.y * game.maze.cols + target.x];
+  ctx.fillStyle = '#bcd3c8'; ctx.font = 'italic 14px Georgia';
+  ctx.fillText(goalDist >= 0 ? `${goalDist} steps through the flood` : '', x + 40, mapBox.y + mapBox.h + 74);
   const p = game.player;
   const angle = Math.atan2(target.y - p.py, target.x - p.px);
   const cx = x + w - 52, cy = mapBox.y + mapBox.h + 48;
@@ -796,7 +839,7 @@ function drawPanel() {
   ctx.fillText('🌊 THE TIDE', x + 18, gy);
   ctx.fillStyle = '#bcd3c8'; ctx.font = '15px Georgia';
   const tideLeft = Math.max(0, game.tideLimit - (game.time - game.tideBonus));
-  ctx.fillText(game.tide > 0.78 ? `Wing floods in ${formatTime(tideLeft)}!` : `Full flood in ${formatTime(tideLeft)}`, x + 128, gy);
+  ctx.fillText(`${Math.round(game.tide * 100)}% risen — ${game.tide > 0.78 ? `wing floods in ${formatTime(tideLeft)}!` : `full flood in ${formatTime(tideLeft)}`}`, x + 128, gy);
   ctx.fillStyle = 'rgba(20,60,90,0.9)';
   roundRect(x + 18, gy + 14, w - 36, 20, 9); ctx.fill();
   const tw = (w - 36) * game.tide;
@@ -1170,6 +1213,25 @@ function stageTitleBackdrop() {
   game.message = '';
 }
 
+// Stage the Hunter a few corridors away, cone on the cartographer:
+// close enough to read as a chase, never overlapping the player sprite.
+function stageHunter(stepsAway) {
+  const hunter = game.wardens[1] || game.wardens[0];
+  if (!hunter) return;
+  const { dist } = bfs(game.maze, game.player.x, game.player.y);
+  let spot = null;
+  for (let y = 0; y < game.maze.rows && !spot; y++) {
+    for (let x = 0; x < game.maze.cols; x++) {
+      if (dist[y * game.maze.cols + x] === stepsAway) { spot = { x, y }; break; }
+    }
+  }
+  if (!spot) return;
+  hunter.x = spot.x; hunter.y = spot.y; hunter.px = spot.x; hunter.py = spot.y;
+  hunter.fromX = spot.x; hunter.fromY = spot.y;
+  hunter.facing = { dx: Math.sign(game.player.x - spot.x) || 1, dy: Math.sign(game.player.y - spot.y) };
+  hunter.alert = 1;
+}
+
 function stageShot(name) {
   game.frozen = true;
   game.animT = 12.5;
@@ -1185,14 +1247,18 @@ function stageShot(name) {
     startWing(9); // Tide-Locked Stacks: 25x19, all 4 warden kinds
     const f = game.furniture;
     const { parent } = bfs(game.maze, f.start.x, f.start.y);
-    walkAlong(pathTo(game.maze, parent, f.key.x, f.key.y), 0.92);
+    const keyPath = pathTo(game.maze, parent, f.key.x, f.key.y);
+    walkAlong(keyPath, 0.92);
     f.key.taken = true; game.hasKey = true;
     const { parent: toGate } = bfs(game.maze, game.player.x, game.player.y);
-    walkAlong(pathTo(game.maze, toGate, f.exit.x, f.exit.y), 0.5);
-    game.time = 132; game.tide = 0.62; game.pages = 2;
-    f.pages[0].taken = true; f.pages[1].taken = true;
-    game.runScore = 1315; game.hearts = 3;
-    game.steps = 163; game.totalSteps = 163;
+    const gatePath = pathTo(game.maze, toGate, f.exit.x, f.exit.y);
+    walkAlong(gatePath, 0.66);
+    // A long run inks most of the wing: chart along both walked routes.
+    for (const cell of [...keyPath, ...gatePath]) exploreAround(cell.x, cell.y, 2);
+    game.time = 149; game.tide = 0.8; game.pages = 3;
+    for (const page of f.pages) page.taken = true;
+    game.runScore = 1740; game.hearts = 3;
+    game.steps = 187; game.totalSteps = 187;
     // One sluice wheel already turned; the other waits in charted water.
     if (f.sluices && f.sluices.length) {
       f.sluices[0].turned = true; game.sluicesTurned = 1;
@@ -1203,18 +1269,8 @@ function stageShot(name) {
         if (near) { spare.x = near.x; spare.y = near.y; exploreAround(near.x, near.y, 2); }
       }
     }
-    // The Hunter closes in, lantern cone on the cartographer.
-    const hunter = game.wardens[1] || game.wardens[0];
-    if (hunter) {
-      const near = neighbours(game.maze, game.player.x, game.player.y)[0];
-      if (near) {
-        hunter.x = near.x; hunter.y = near.y; hunter.px = near.x; hunter.py = near.y;
-        hunter.fromX = near.x; hunter.fromY = near.y;
-        hunter.facing = { dx: Math.sign(game.player.x - near.x), dy: Math.sign(game.player.y - near.y) };
-        hunter.alert = 1;
-      }
-    }
-    say('Sluice turned, key in hand — the lit gate is north-east. Run!', 99);
+    stageHunter(3);
+    say('Sluice turned, key in hand — but the tide is at 80%. Run for the lit gate!', 99);
   } else if (name === 'play') {
     game.difficulty = 'standard';
     startWing(3); // Saltmarsh Vault: 19x13, 2 wardens
@@ -1236,17 +1292,7 @@ function stageShot(name) {
     f.pages[0].taken = true; f.pages[1].taken = true;
     game.runScore = 705; game.hearts = 2;
     game.steps = 118; game.totalSteps = 118;
-    // Bring the Hunter close, cone on the player, for the tense moment.
-    const hunter = game.wardens[1] || game.wardens[0];
-    if (hunter) {
-      const near = neighbours(game.maze, game.player.x, game.player.y)[0];
-      if (near) {
-        hunter.x = near.x; hunter.y = near.y; hunter.px = near.x; hunter.py = near.y;
-        hunter.fromX = near.x; hunter.fromY = near.y;
-        hunter.facing = { dx: Math.sign(game.player.x - near.x), dy: Math.sign(game.player.y - near.y) };
-        hunter.alert = 1;
-      }
-    }
+    stageHunter(3);
     say('🔔 The Bellringer tolls — the Hunter has your scent. Break away!', 99);
   } else if (name === 'complete') {
     game.difficulty = 'standard';

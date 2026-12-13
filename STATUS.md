@@ -77,3 +77,30 @@ next wing; 4 warden kinds present wing 10; forced Bellringer toll wakes
 Hunters; Daily/Time Trial/Endless start clean; tide game over -> retry;
 zero console errors; dossier byte-identical x2.
 Proposed title (192 chars): INKBOUND FLOOD: chart a drowning labyrinth before the tide takes the map - 12 wings, 4 warden kinds, 24 sluice wheels that drain the tide, an ink map that fills as you walk, 4 modes, 36 medals
+
+## v4 iteration (13 Dec 2026 ~13:35 WIB, local commit only — not pushed/submitted)
+Round 3 with v3: rank 328/12,800 (67.1%), up from 6,194/10,918. Final
+deadline 13 Dec 19:00 WIB. Judge-view diagnosis of v3: cover dense and
+readable, but the cartographer small/easy to lose, EXIT beam clipped at the
+frame edge, SLUICE label crossed by wall strokes, KEY label clipped in
+shot 3, tide not yet threatening on the cover. v4 (visible drama, no
+mechanic rework):
+- Cartographer scaled up with a pulsing gold hero ring + YOU label;
+  wardens scaled up; Hunter staged 3 corridors away (chase reads,
+  no sprite overlap) in both gameplay shots.
+- EXIT/GATE beacon beam now reaches into the maze (down from a north
+  gate) with climbing sparkles; KEY/GATE/EXIT labels larger; furniture
+  drawn after walls so labels are never crossed out; label pills clamp
+  by their own width.
+- Foam crest on the flood shoreline; panel shows honest BFS steps to
+  the goal ("16 steps through the flood") and tide percent risen.
+- Cover restaged at the climax: tide 80% (gauge red, vignette), pages
+  3/3, key held, ink map 55% charted, Hunter alert behind, score 1740.
+- Screenshots re-rendered real 1280x720 JPEG, 124-167 KiB (< 256 KiB).
+Tests: solvability 140/140 (4 modes x wings x 5 seeds; exit/key/pages/
+sluices BFS-reachable, warden posts placed); headless Chrome playthrough
+title -> sluice turned -> key -> gate -> complete, gold medal, score
+1271, 70 steps -> next wing -> tide-out game over -> retry; Trial/Daily/
+Endless start clean; wing 10 fields all 4 warden kinds; zero console
+errors; dossier byte-identical x2.
+Proposed title (179 chars): INKBOUND FLOOD: outrun the Hunter, drain the tide, chart the drowning labyrinth - 12 wings, 4 warden kinds, 24 sluice wheels, an ink map that fills as you walk, 4 modes, 36 medals
