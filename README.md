@@ -7,10 +7,11 @@
 **INKBOUND FLOOD** — chart a drowning labyrinth before the tide takes the map. You are the last cartographer of a flooded chart-house: ink each wing onto your parchment map as you walk, steal its brass key, dodge the wardens on patrol, and reach the lit gate while the tide creeps up from the south sluices.
 
 - **12 flooded wings** in Story mode, from The Sluice Steps to the Heart of the Flood — bigger mazes, more wardens, less patient water.
-- **3 warden kinds**: Patrollers walk a fixed round you can learn, Hunters break off and chase, Sentinels guard the key and the gate.
+- **4 warden kinds**: Patrollers walk a fixed round you can learn, Hunters break off and chase, Sentinels guard the key and the gate, and the Bellringer tolls every 18 seconds — waking every Hunter to your scent.
+- **24 sluice wheels** (two per wing): step on a brass wheel to drain the tide back and buy charting time.
 - **An ink map that fills as you go**, a compass needle to your objective, loose chart pages in dead ends, and a rising tide that floods low cells and slows your wading.
 - **Every run timed and counted**: run timer, par time, steps, score, pages, hearts — plus **36 medals** (gold/silver/bronze per wing) and saved best times.
-- **3 modes** (Story, Time Trial, Endless Charts) and **3 tides** (Calm, Standard, Flood).
+- **4 modes** (Story, Time Trial, Daily Chart, Endless Charts) and **3 tides** (Calm, Standard, Flood).
 
 ## Run it
 

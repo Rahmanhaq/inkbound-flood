@@ -31,27 +31,31 @@ export const WINGS = [
   { name: 'The Sunken Meridian', cols: 21, rows: 17, wardens: 3, par: 115 },
   { name: 'Warden\u2019s Causeway', cols: 23, rows: 17, wardens: 3, par: 125 },
   { name: 'The Flooded Athenaeum', cols: 25, rows: 17, wardens: 3, par: 135 },
-  { name: 'Tide-Locked Stacks', cols: 25, rows: 19, wardens: 3, par: 150 },
-  { name: 'The Last Dry Room', cols: 27, rows: 19, wardens: 3, par: 165 },
-  { name: 'Heart of the Flood', cols: 29, rows: 19, wardens: 3, par: 185 },
+  { name: 'Tide-Locked Stacks', cols: 25, rows: 19, wardens: 4, par: 150 },
+  { name: 'The Last Dry Room', cols: 27, rows: 19, wardens: 4, par: 165 },
+  { name: 'Heart of the Flood', cols: 29, rows: 19, wardens: 4, par: 185 },
 ];
 
 export const WARDEN_KINDS = [
   { kind: 'patroller', label: 'Patroller', blurb: 'fixed round — learn it' },
   { kind: 'hunter', label: 'Hunter', blurb: 'chases when you are near' },
   { kind: 'sentinel', label: 'Sentinel', blurb: 'guards key + gate' },
+  { kind: 'bellringer', label: 'Bellringer', blurb: 'tolls — wakes the Hunters' },
 ];
 
 export function wingConfig(mode, wingIndex, seed) {
   if (mode === 'trial') {
-    return { name: 'Time Trial — One Chart, One Tide', cols: 25, rows: 17, wardens: 3, par: 120, seed };
+    return { name: 'Time Trial — One Chart, One Tide', cols: 25, rows: 17, wardens: 4, par: 120, seed };
+  }
+  if (mode === 'daily') {
+    return { name: 'Daily Chart — One Wing for Everyone', cols: 23, rows: 17, wardens: 3, par: 150, seed };
   }
   if (mode === 'endless') {
     const n = wingIndex;
     return {
       name: `Endless Chart ${n + 1}`,
       cols: Math.min(31, 15 + n * 2), rows: Math.min(21, 11 + n),
-      wardens: Math.min(3, Math.floor(n / 2) + (n > 0 ? 1 : 0)),
+      wardens: Math.min(4, Math.floor(n / 2) + (n > 0 ? 1 : 0)),
       par: 60 + n * 18, seed: seed + n * 7919,
     };
   }
@@ -211,7 +215,26 @@ export function furnishWing(maze, wardenCount, seed) {
     }
     if (best) posts.push(best);
   }
-  return { start, exit, key: { ...key, taken: false }, pages, posts, solutionLength: at(exit), keyDistance: at(key) };
+  // Two sluice wheels per wing: brass wheels on the mid-distance corridors.
+  // Turning one drains the tide back — a detour worth charting when the
+  // water is winning. Placed away from start, key, pages and gate.
+  const sluices = [];
+  for (let i = 0; i < 2; i++) {
+    let best = null, bestScore = -1;
+    for (let tries = 0; tries < 80; tries++) {
+      const x = (rand() * maze.cols) | 0, y = (rand() * maze.rows) | 0;
+      const d = dist[y * maze.cols + x];
+      if (d < maxDist * 0.25 || d > maxDist * 0.8) continue;
+      if ((x === start.x && y === start.y) || (x === exit.x && y === exit.y)) continue;
+      if (x === key.x && y === key.y) continue;
+      if (pages.some((p) => p.x === x && p.y === y)) continue;
+      if (sluices.some((s) => Math.abs(s.x - x) + Math.abs(s.y - y) < 7)) continue;
+      const score = rand() * 10 - Math.abs(d / maxDist - 0.5) * 8;
+      if (score > bestScore) { bestScore = score; best = { x, y, turned: false }; }
+    }
+    if (best) sluices.push(best);
+  }
+  return { start, exit, key: { ...key, taken: false }, pages, posts, sluices, solutionLength: at(exit), keyDistance: at(key) };
 }
 
 export function formatTime(seconds) {

@@ -21,9 +21,10 @@
   .overlay { position: absolute; inset: 0; display: none; place-items: center; z-index: 5;
     background: linear-gradient(180deg, rgba(4,16,26,.18), rgba(4,16,26,.55)); border-radius: 10px; }
   .overlay.show { display: grid; }
-  .card { width: min(860px, 92%); max-height: 94%; overflow: auto; text-align: center;
+  .card { width: min(880px, 94%); max-height: 96%; overflow: auto; scrollbar-width: none; text-align: center;
     background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
-    padding: 26px 38px 24px; box-shadow: 0 18px 60px rgba(0,0,0,.55); }
+    padding: 20px 36px 18px; box-shadow: 0 18px 60px rgba(0,0,0,.55); }
+  .card::-webkit-scrollbar { display: none; }
   .card.title-card { background: linear-gradient(180deg, rgba(7,26,39,.80), rgba(7,26,39,.90)); }
   h1 { margin: 0; font-size: clamp(38px, 6.2vw, 76px); letter-spacing: .14em; line-height: 1.02;
     color: var(--parchment); text-shadow: 0 3px 0 #7a4b12, 0 10px 34px rgba(46,196,182,.35); }
@@ -71,11 +72,12 @@
       <div class="card title-card">
         <h1>INKBOUND <span class="flood">FLOOD</span></h1>
         <p class="tagline">You are the last cartographer of a drowning chart-house. Chart each flooded wing in ink, steal its brass key, and reach the lit gate before the tide takes the map.</p>
-        <p class="depth">12 flooded wings &middot; 3 warden kinds on patrol &middot; 3 modes &middot; 36 medals &middot; an ink map that fills as you walk</p>
-        <p class="how"><b>WASD / arrows</b> or <b>click a cell</b> to walk. Your <span class="teal">ink map fills in</span> as you explore &mdash; the parchment at right is your chart. Grab the <b>brass key</b>, mind the <b>wardens</b> and their lantern cones, gather loose <b>chart pages</b>, and escape through the <b>lit gate</b> while the <span class="teal">tide rises</span>. Every run is timed and counted.</p>
+        <p class="depth">12 flooded wings &middot; 4 warden kinds &middot; 24 sluice wheels &middot; 4 modes &middot; 36 medals &middot; an ink map that fills as you walk</p>
+        <p class="how"><b>WASD / arrows</b> or <b>click a cell</b> to walk. Your <span class="teal">ink map fills in</span> as you explore &mdash; the parchment at right is your chart. Grab the <b>brass key</b>, turn <b>sluice wheels</b> to drain the tide back, mind the <b>wardens</b> and their lantern cones &mdash; and when the <b>Bellringer</b> tolls, the Hunters know your scent. Gather loose <b>chart pages</b> and escape through the <b>lit gate</b> while the <span class="teal">tide rises</span>. Every run is timed and counted.</p>
         <div class="row">
           <button class="primary" id="btnStory">Chart the 12 Wings<small>Story &mdash; wing by wing, medals for speed</small></button>
           <button id="btnTrial">Time Trial<small>One great chart, 2:00 on the tide-clock</small></button>
+          <button id="btnDaily">Daily Chart<small>One wing for everyone, new every day</small></button>
           <button id="btnEndless">Endless Charts<small>Bigger wings, rising water, no last page</small></button>
         </div>
         <div class="row diff-row" id="diffRow">
@@ -112,8 +114,8 @@
         <h2>The Cartographer&rsquo;s Handbook</h2>
         <p class="how"><b>Goal:</b> take the brass key, then reach the lit gate. The gate stays locked without the key &mdash; the objective line and compass needle always point to your current goal.</p>
         <p class="how"><b>The ink map:</b> cells you have seen are inked onto the parchment chart. Dark cells are uncharted. Loose chart pages (+150) hide in dead ends; the key is worth +100.</p>
-        <p class="how"><b>Wardens:</b> Patrollers walk a fixed round, Hunters chase when you are near, Sentinels guard the key and gate. Their lantern cones show where they look. Caught = one heart lost and back to the sluice steps. Three hearts per run.</p>
-        <p class="how"><b>The tide:</b> water creeps up from the south sluices. Wading slows you; if the tide fills the wing, the chart is lost. Beat par time for gold &mdash; 12 wings, 36 medals.</p>
+        <p class="how"><b>Wardens:</b> Patrollers walk a fixed round, Hunters chase when you are near, Sentinels guard the key and gate, and the Bellringer tolls every 18 seconds &mdash; for 4 seconds every Hunter knows your scent. Their lantern cones show where they look. Caught = one heart lost and back to the sluice steps. Three hearts per run.</p>
+        <p class="how"><b>The tide:</b> water creeps up from the south sluices. Wading slows you; if the tide fills the wing, the chart is lost. Two brass <b>sluice wheels</b> per wing drain the tide back when you step on them (+75 each). Beat par time for gold &mdash; 12 wings, 36 medals, 4 modes.</p>
         <p class="keys"><b>WASD / arrows</b> walk &nbsp;<b>click</b> walk there &nbsp;<b>P</b> pause &nbsp;<b>R</b> restart &nbsp;<b>M</b> mute</p>
         <div class="row"><button class="primary" id="btnHelpClose">Back to the Flood</button></div>
       </div>

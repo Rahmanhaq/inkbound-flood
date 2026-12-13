@@ -1,8 +1,10 @@
 // INKBOUND FLOOD — chart a drowning labyrinth before the tide takes the map.
-// A complete maze game: 12 flooded wings, 3 warden kinds, keys and sluice
-// gates, loose chart pages, a rising tide, an ink map that fills as you walk,
-// and every run timed and counted. Story, Time Trial and Endless modes;
-// Calm, Standard and Flood tides; 36 medals. Canvas + WebAudio, no assets.
+// A complete maze game: 12 flooded wings, 4 warden kinds (Patroller, Hunter,
+// Sentinel, Bellringer), brass keys and lit sluice gates, 24 sluice wheels
+// that drain the tide back, loose chart pages, a rising tide, an ink map that
+// fills as you walk, and every run timed and counted. Story, Time Trial,
+// Daily Chart and Endless modes; Calm, Standard and Flood tides; 36 medals.
+// Canvas + WebAudio, no assets, no network.
 
 import { WINGS, WARDEN_KINDS, wingConfig, generateMaze, furnishWing, bfs, pathTo, neighbours, formatTime, medalFor, mulberry32 } from './maze.js';
 import { FloodAudio } from './audio.js';
@@ -45,7 +47,8 @@ const game = {
   maze: null, config: null, furniture: null,
   player: null, wardens: [], explored: null,
   time: 0, steps: 0, score: 0, runScore: 0, pages: 0, hearts: 3,
-  hasKey: false, tide: 0, tideLimit: 1, frozen: false, paused: false,
+  hasKey: false, tide: 0, tideLimit: 1, tideBonus: 0, sluicesTurned: 0,
+  bellUntil: 0, frozen: false, paused: false,
   message: '', messageUntil: 0, particles: [], trail: [],
   totalTime: 0, totalSteps: 0, shake: 0, flash: 0, lastMedal: null,
   keysDown: new Set(), walkPath: [], animT: 0,
@@ -65,7 +68,11 @@ function startRun(mode, wingIndex = 0) {
   game.wingIndex = wingIndex;
   game.score = 0; game.totalTime = 0; game.totalSteps = 0;
   game.hearts = 3;
-  game.seed = mode === 'story' ? 1200 : (shotMode ? shotSeed : (Date.now() % 100000));
+  if (mode === 'story') game.seed = 1200;
+  else if (mode === 'daily') {
+    const d = new Date();
+    game.seed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  } else game.seed = shotMode ? shotSeed : (Date.now() % 100000);
   startWing(wingIndex);
 }
 
@@ -84,7 +91,8 @@ function startWing(wingIndex) {
   game.wardens = f.posts.map((post, i) => makeWarden(post, i, config));
   game.explored = new Uint8Array(config.cols * config.rows);
   game.time = 0; game.steps = 0; game.pages = 0; game.hasKey = false;
-  game.runScore = 0; game.tide = 0; game.walkPath = []; game.trail = [];
+  game.runScore = 0; game.tide = 0; game.tideBonus = 0; game.sluicesTurned = 0;
+  game.bellUntil = 0; game.walkPath = []; game.trail = [];
   game.particles = []; game.paused = false;
   const diff = DIFFICULTY[game.difficulty];
   game.tideLimit = game.mode === 'trial' ? 120 : config.par * 2.6 * diff.tide;
@@ -113,7 +121,7 @@ function makeWarden(post, index, config) {
     kind, x: post.x, y: post.y, px: post.x, py: post.y,
     fromX: post.x, fromY: post.y, moveT: 1,
     home: post, waypoint, path: [], pathI: 0, timer: rand() * 0.3,
-    facing: { dx: 1, dy: 0 }, alert: 0, pause: 0,
+    facing: { dx: 1, dy: 0 }, alert: 0, pause: 0, ringTimer: 9 + rand() * 6,
   };
 }
 
@@ -166,6 +174,16 @@ function onArrive() {
       burst(p.x, p.y, '#f3e5c3', 14);
       audio.page();
       say(`Loose chart page inked in (+150) — ${game.pages} of 3 in this wing.`);
+    }
+  }
+  for (const sluice of f.sluices || []) {
+    if (!sluice.turned && sluice.x === p.x && sluice.y === p.y) {
+      sluice.turned = true; game.sluicesTurned++;
+      game.tideBonus += game.tideLimit * 0.16;
+      game.runScore += 75;
+      burst(p.x, p.y, '#7fd8e8', 30);
+      audio.sluice();
+      say(`Sluice wheel turned (+75) — the tide drains back! ${game.sluicesTurned} of ${f.sluices.length} in this wing.`);
     }
   }
   if (!f.key.taken && f.key.x === p.x && f.key.y === p.y) {
@@ -245,7 +263,7 @@ function wardenStep(w, dt) {
   const playerDist = fromWarden.dist[p.y * game.maze.cols + p.x];
   let target = null;
 
-  if (w.kind === 'hunter' && playerDist >= 0 && playerDist <= 6) {
+  if (w.kind === 'hunter' && playerDist >= 0 && (playerDist <= 6 || game.animT < game.bellUntil)) {
     target = { x: p.x, y: p.y };
     if (w.alert <= 0) { audio.alarm(); say('The Hunter has your scent — break away!'); }
     w.alert = 1.2;
@@ -318,7 +336,7 @@ function update(dt) {
   if (game.screen !== 'play' || game.paused || game.frozen) return;
 
   game.time += dt;
-  game.tide = Math.min(1, game.time / game.tideLimit);
+  game.tide = Math.max(0, Math.min(1, (game.time - game.tideBonus) / game.tideLimit));
   audio.setTideLevel(game.tide);
   if (game.tide >= 1) {
     gameOver(game.mode === 'trial'
@@ -348,6 +366,17 @@ function update(dt) {
 
   for (const w of game.wardens) {
     w.alert = Math.max(0, w.alert - dt);
+    if (w.kind === 'bellringer') {
+      w.ringTimer -= dt;
+      if (w.ringTimer <= 0) {
+        w.ringTimer = 18;
+        game.bellUntil = game.animT + 4;
+        w.alert = 1.6;
+        audio.bell();
+        burst(w.x, w.y, '#ffd66e', 18);
+        say('🔔 The Bellringer tolls — the Hunters know your scent!');
+      }
+    }
     if (w.moveT < 1) {
       w.moveT = Math.min(1, w.moveT + dt / 0.3);
       w.px = w.fromX + (w.x - w.fromX) * w.moveT;
@@ -479,6 +508,7 @@ function drawMaze() {
 // read at a glance, even in the largest wings where cells are small.
 function labelPill(text, x, y, colour) {
   const size = 14;
+  x = Math.max(70, Math.min(788, x)); // never clip against the maze frame
   ctx.font = `bold ${size}px Georgia`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 12;
@@ -498,6 +528,31 @@ function drawFurniture(cs, ox, oy) {
   ctx.fillStyle = 'rgba(46,196,182,0.25)';
   roundRect(c.x - cs * 0.4, c.y - cs * 0.4, cs * 0.8, cs * 0.8, 5); ctx.fill();
   labelPill('IN', c.x, c.y, '#bff3ec');
+
+  // Sluice wheels: brass wheels that drain the tide back when turned.
+  for (const sluice of f.sluices || []) {
+    c = at(sluice);
+    const spin = sluice.turned ? 0.6 : game.animT * 0.7;
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(spin);
+    ctx.strokeStyle = sluice.turned ? '#5f7d86' : '#f2b544';
+    ctx.lineWidth = Math.max(2.6, cs * 0.12);
+    ctx.beginPath(); ctx.arc(0, 0, cs * 0.34, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * cs * 0.34, Math.sin(a) * cs * 0.34);
+      ctx.lineTo(Math.cos(a) * cs * 0.46, Math.sin(a) * cs * 0.46);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a + 0.78) * cs * 0.34, Math.sin(a + 0.78) * cs * 0.34);
+      ctx.stroke();
+    }
+    ctx.fillStyle = sluice.turned ? '#5f7d86' : '#ffd66e';
+    ctx.beginPath(); ctx.arc(0, 0, cs * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (!sluice.turned) labelPill('SLUICE', c.x, c.y - cs * 0.72, '#9fe8f5');
+  }
 
   // Loose chart pages.
   for (const page of f.pages) {
@@ -535,8 +590,19 @@ function drawFurniture(cs, ox, oy) {
   }
 
   // The lit gate: a glowing sluice arch, chained until the key turns.
+  // A beacon beam rises from it so the way out reads across the whole wing.
   c = at(f.exit);
   const open = game.hasKey;
+  const beam = ctx.createLinearGradient(c.x, c.y - cs * 4.2, c.x, c.y);
+  beam.addColorStop(0, 'rgba(46,230,190,0)');
+  beam.addColorStop(1, open ? 'rgba(46,230,190,0.34)' : 'rgba(242,181,68,0.26)');
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(c.x - cs * 0.16, c.y);
+  ctx.lineTo(c.x - cs * 0.85, c.y - cs * 4.2);
+  ctx.lineTo(c.x + cs * 0.85, c.y - cs * 4.2);
+  ctx.lineTo(c.x + cs * 0.16, c.y);
+  ctx.closePath(); ctx.fill();
   const glow = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, cs * 1.5);
   glow.addColorStop(0, open ? 'rgba(46,230,190,0.75)' : 'rgba(242,181,68,0.55)');
   glow.addColorStop(1, 'rgba(46,230,190,0)');
@@ -605,7 +671,7 @@ function drawPlayer(cs, ox, oy) {
 
 function drawWarden(w, cs, ox, oy) {
   const x = ox + (w.px + 0.5) * cs, y = oy + (w.py + 0.5) * cs;
-  const colours = { patroller: '#7a4fa3', hunter: '#c0392b', sentinel: '#b9770e' };
+  const colours = { patroller: '#7a4fa3', hunter: '#c0392b', sentinel: '#b9770e', bellringer: '#1d6f8e' };
   // Lantern cone in the facing direction.
   const angle = Math.atan2(w.facing.dy, w.facing.dx);
   ctx.save();
@@ -635,11 +701,16 @@ function drawWarden(w, cs, ox, oy) {
   ctx.fillStyle = w.alert > 0 ? '#c0392b' : '#10222e';
   ctx.beginPath(); ctx.arc(x - cs * 0.07, y - cs * 0.22, cs * 0.035, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(x + cs * 0.07, y - cs * 0.22, cs * 0.035, 0, Math.PI * 2); ctx.fill();
+  if (w.kind === 'bellringer') {
+    ctx.font = `${Math.max(13, cs * 0.5)}px Georgia`;
+    ctx.textAlign = 'center';
+    ctx.fillText('🔔', x + cs * 0.42, y - cs * 0.34);
+  }
   if (w.alert > 0) {
     ctx.fillStyle = '#ff6b4a';
-    ctx.font = `bold ${Math.max(15, cs * 0.55)}px Georgia`;
+    ctx.font = `bold ${Math.max(18, cs * 0.7)}px Georgia`;
     ctx.textAlign = 'center';
-    ctx.fillText('!', x, y - cs * 0.62);
+    ctx.fillText('!', x, y - cs * 0.68);
   }
 }
 
@@ -688,7 +759,7 @@ function drawPanel() {
   ctx.fillStyle = '#f3e5c3';
   ctx.font = 'bold 19px Georgia'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('✒ THE INK MAP — fills as you walk', x + 18, y + 26);
-  const mapBox = { x: x + 18, y: y + 46, w: w - 36, h: 252 };
+  const mapBox = { x: x + 18, y: y + 46, w: w - 36, h: 224 };
   const grad = ctx.createLinearGradient(mapBox.x, mapBox.y, mapBox.x, mapBox.y + mapBox.h);
   grad.addColorStop(0, '#f7ecd2'); grad.addColorStop(1, '#e6d3a3');
   ctx.fillStyle = grad;
@@ -724,7 +795,7 @@ function drawPanel() {
   ctx.fillStyle = '#f3e5c3'; ctx.font = 'bold 16px Georgia';
   ctx.fillText('🌊 THE TIDE', x + 18, gy);
   ctx.fillStyle = '#bcd3c8'; ctx.font = '15px Georgia';
-  const tideLeft = Math.max(0, game.tideLimit - game.time);
+  const tideLeft = Math.max(0, game.tideLimit - (game.time - game.tideBonus));
   ctx.fillText(game.tide > 0.78 ? `Wing floods in ${formatTime(tideLeft)}!` : `Full flood in ${formatTime(tideLeft)}`, x + 128, gy);
   ctx.fillStyle = 'rgba(20,60,90,0.9)';
   roundRect(x + 18, gy + 14, w - 36, 20, 9); ctx.fill();
@@ -736,10 +807,17 @@ function drawPanel() {
   ctx.strokeStyle = 'rgba(243,229,195,0.4)'; ctx.lineWidth = 1.2;
   roundRect(x + 18, gy + 14, w - 36, 20, 9); ctx.stroke();
 
+  // Sluice wheels: turn one to drain the tide back.
+  const sluiceTotal = (game.furniture.sluices || []).length;
+  ctx.fillStyle = '#9fe8f5'; ctx.font = 'bold 15px Georgia';
+  ctx.fillText(`⚙ SLUICE WHEELS ${game.sluicesTurned}/${sluiceTotal}`, x + 18, gy + 52);
+  ctx.fillStyle = '#bcd3c8'; ctx.font = '13px Georgia';
+  ctx.fillText('— step on one to drain the tide', x + 196, gy + 52);
+
   // Legend: wardens present + controls.
-  let ly = gy + 66;
+  let ly = gy + 78;
   ctx.fillStyle = '#f3e5c3'; ctx.font = 'bold 15px Georgia';
-  ctx.fillText('WARDENS ON PATROL', x + 18, ly); ly += 24;
+  ctx.fillText('WARDENS ON PATROL', x + 18, ly); ly += 23;
   const present = [...new Set(game.wardens.map((wd) => wd.kind))];
   if (!present.length) {
     ctx.fillStyle = '#bcd3c8'; ctx.font = '14px Georgia';
@@ -747,16 +825,16 @@ function drawPanel() {
   }
   for (const kind of present) {
     const info = WARDEN_KINDS.find((k) => k.kind === kind);
-    const colours = { patroller: '#9b72cf', hunter: '#e4572e', sentinel: '#f2b544' };
+    const colours = { patroller: '#9b72cf', hunter: '#e4572e', sentinel: '#f2b544', bellringer: '#35a7cc' };
     ctx.fillStyle = colours[kind];
     ctx.beginPath(); ctx.arc(x + 28, ly - 1, 8, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f3e5c3'; ctx.font = 'bold 14px Georgia';
     ctx.fillText(info.label, x + 44, ly);
     ctx.fillStyle = '#bcd3c8'; ctx.font = '13px Georgia';
     ctx.fillText(`— ${info.blurb}`, x + 44 + ctx.measureText(info.label).width + 34, ly);
-    ly += 23;
+    ly += 22;
   }
-  ly += 6;
+  ly += 4;
   ctx.fillStyle = '#8fb8ad'; ctx.font = '14px Georgia';
   ctx.fillText('WASD / arrows / click — walk    P pause', x + 18, ly); ly += 21;
   ctx.fillText('R restart wing    M mute    H handbook', x + 18, ly);
@@ -803,6 +881,9 @@ function drawMinimap(box) {
   if (!f.key.taken && game.explored[f.key.y * cols + f.key.x]) dot(f.key, '#d98e1f', Math.max(3, cs * 0.3));
   for (const page of f.pages) {
     if (!page.taken && game.explored[page.y * cols + page.x]) dot(page, '#8a6a2f', Math.max(2.2, cs * 0.2));
+  }
+  for (const sluice of f.sluices || []) {
+    if (!sluice.turned && game.explored[sluice.y * cols + sluice.x]) dot(sluice, '#1d7fb8', Math.max(2.6, cs * 0.26));
   }
   const p = game.player;
   ctx.fillStyle = '#c0392b';
@@ -859,6 +940,15 @@ function render() {
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  // Danger vignette: the frame itself floods red as the tide closes in.
+  if (game.screen === 'play' && game.tide > 0.72) {
+    const pulse = 0.16 + 0.1 * Math.sin(game.animT * 4);
+    const vg = ctx.createRadialGradient(VIEW.w / 2, VIEW.h / 2, VIEW.h * 0.42, VIEW.w / 2, VIEW.h / 2, VIEW.w * 0.62);
+    vg.addColorStop(0, 'rgba(228,60,40,0)');
+    vg.addColorStop(1, `rgba(228,60,40,${pulse * (game.tide - 0.72) * 3.2})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  }
   if (game.flash > 0) {
     ctx.fillStyle = `rgba(228,87,46,${game.flash * 0.4})`;
     ctx.fillRect(0, 0, VIEW.w, VIEW.h);
@@ -899,6 +989,7 @@ function showEnd(victory, overText = null) {
     ? 'The Map Is Lost'
     : victory ? '🏆 The Chart-House Is Yours!'
     : game.mode === 'trial' ? 'Time Trial Charted!'
+    : game.mode === 'daily' ? 'Daily Chart Inked!'
     : `Wing ${game.wingIndex + 1} Charted — ${game.lastMedal} medal!`;
   document.getElementById('endText').textContent = overText || (victory
     ? `All 12 wings inked before the flood. Total time ${formatTime(game.totalTime)}, ${game.totalSteps} steps, final score ${game.score}.`
@@ -912,6 +1003,7 @@ function showEnd(victory, overText = null) {
   next.textContent = overText ? 'Try the Wing Again'
     : victory ? 'Chart It All Again'
     : game.mode === 'trial' ? 'New Time Trial'
+    : game.mode === 'daily' ? 'Chart the Daily Again'
     : game.mode === 'endless' ? `Endless Chart ${game.wingIndex + 2}`
     : `Next: Wing ${game.wingIndex + 2} — ${WINGS[game.wingIndex + 1]?.name || ''}`;
   hideOverlays();
@@ -1021,11 +1113,13 @@ function nextAction() {
   if (game.screen === 'over') { startWing(game.wingIndex); return; }
   if (game.screen === 'victory') { startRun('story', 0); return; }
   if (game.mode === 'trial') { startRun('trial', 0); return; }
+  if (game.mode === 'daily') { startRun('daily', 0); return; }
   startWing(game.wingIndex + 1);
 }
 
 document.getElementById('btnStory').addEventListener('click', () => { audio.ensure(); audio.click(); startRun('story', 0); });
 document.getElementById('btnTrial').addEventListener('click', () => { audio.ensure(); audio.click(); startRun('trial', 0); });
+document.getElementById('btnDaily').addEventListener('click', () => { audio.ensure(); audio.click(); startRun('daily', 0); });
 document.getElementById('btnEndless').addEventListener('click', () => { audio.ensure(); audio.click(); startRun('endless', 0); });
 document.getElementById('btnNext').addEventListener('click', nextAction);
 document.getElementById('btnRetry').addEventListener('click', () => { audio.ensure(); startWing(game.wingIndex); });
@@ -1088,17 +1182,27 @@ function stageShot(name) {
   hideOverlays();
   if (name === 'hero') {
     game.difficulty = 'standard';
-    startWing(8); // The Flooded Athenaeum: 25x17, 3 wardens
+    startWing(9); // Tide-Locked Stacks: 25x19, all 4 warden kinds
     const f = game.furniture;
     const { parent } = bfs(game.maze, f.start.x, f.start.y);
     walkAlong(pathTo(game.maze, parent, f.key.x, f.key.y), 0.92);
     f.key.taken = true; game.hasKey = true;
     const { parent: toGate } = bfs(game.maze, game.player.x, game.player.y);
     walkAlong(pathTo(game.maze, toGate, f.exit.x, f.exit.y), 0.5);
-    game.time = 118; game.tide = 0.52; game.pages = 2;
+    game.time = 132; game.tide = 0.62; game.pages = 2;
     f.pages[0].taken = true; f.pages[1].taken = true;
-    game.runScore = 1240; game.hearts = 3;
-    game.steps = 147; game.totalSteps = 147;
+    game.runScore = 1315; game.hearts = 3;
+    game.steps = 163; game.totalSteps = 163;
+    // One sluice wheel already turned; the other waits in charted water.
+    if (f.sluices && f.sluices.length) {
+      f.sluices[0].turned = true; game.sluicesTurned = 1;
+      const spare = f.sluices[1];
+      if (spare && !game.explored[spare.y * game.maze.cols + spare.x]) {
+        const near = neighbours(game.maze, game.player.x, game.player.y)
+          .find((n) => !(n.x === f.exit.x && n.y === f.exit.y));
+        if (near) { spare.x = near.x; spare.y = near.y; exploreAround(near.x, near.y, 2); }
+      }
+    }
     // The Hunter closes in, lantern cone on the cartographer.
     const hunter = game.wardens[1] || game.wardens[0];
     if (hunter) {
@@ -1110,7 +1214,7 @@ function stageShot(name) {
         hunter.alert = 1;
       }
     }
-    say('Brass key in hand (+100) — now reach the lit gate!', 99);
+    say('Sluice turned, key in hand — the lit gate is north-east. Run!', 99);
   } else if (name === 'play') {
     game.difficulty = 'standard';
     startWing(3); // Saltmarsh Vault: 19x13, 2 wardens
@@ -1122,17 +1226,16 @@ function stageShot(name) {
     game.runScore = 390; game.hearts = 3;
     say('Loose chart page inked in (+150) — 1 of 3 in this wing.', 99);
   } else if (name === 'warden') {
-    game.difficulty = 'standard';
-    startWing(7); // Warden's Causeway: 23x17, 3 wardens
+    game.difficulty = 'flood';
+    game.mode = 'trial'; game.seed = 4242;
+    startWing(0); // Time Trial chart: 25x17, all 4 warden kinds, tide nearly full
     const f = game.furniture;
     const { parent } = bfs(game.maze, f.start.x, f.start.y);
-    walkAlong(pathTo(game.maze, parent, f.key.x, f.key.y), 0.92);
-    f.key.taken = true; game.hasKey = true;
-    const { parent: toGate } = bfs(game.maze, game.player.x, game.player.y);
-    walkAlong(pathTo(game.maze, toGate, f.exit.x, f.exit.y), 0.45);
-    game.time = 104; game.tide = 0.58; game.pages = 2;
+    walkAlong(pathTo(game.maze, parent, f.key.x, f.key.y), 0.8);
+    game.time = 101; game.tide = 0.84; game.pages = 2;
     f.pages[0].taken = true; f.pages[1].taken = true;
-    game.runScore = 880; game.hearts = 2;
+    game.runScore = 705; game.hearts = 2;
+    game.steps = 118; game.totalSteps = 118;
     // Bring the Hunter close, cone on the player, for the tense moment.
     const hunter = game.wardens[1] || game.wardens[0];
     if (hunter) {
@@ -1144,7 +1247,7 @@ function stageShot(name) {
         hunter.alert = 1;
       }
     }
-    say('Brass key in hand (+100) — now reach the lit gate, north-east!', 99);
+    say('🔔 The Bellringer tolls — the Hunter has your scent. Break away!', 99);
   } else if (name === 'complete') {
     game.difficulty = 'standard';
     startWing(5);

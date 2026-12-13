@@ -91,6 +91,8 @@ export class FloodAudio {
   win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.34, 'triangle', 0.14, null, i * 0.13)); }
   lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.12, null, i * 0.17)); }
   click() { this.tone(660, 0.06, 'sine', 0.07); }
+  bell() { this.tone(1174, 0.9, 'sine', 0.14); this.tone(1760, 0.7, 'sine', 0.07, null, 0.02); this.tone(587, 1.1, 'triangle', 0.08, null, 0.02); }
+  sluice() { this.noise(0.7, 0.13, 700); this.tone(164, 0.6, 'triangle', 0.10, 98); this.tone(880, 0.2, 'sine', 0.08, null, 0.25); }
 
   toggleMute() {
     this.muted = !this.muted;

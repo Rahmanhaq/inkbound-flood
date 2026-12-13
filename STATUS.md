@@ -52,3 +52,28 @@ BFS-reachable, warden posts placed); headless playthrough title -> wing 1
 key (47 steps) -> exit -> complete, gold medal, score 1068, 60 steps ->
 next wing -> R restart -> pause; tide-out game over -> retry; Time Trial
 and Endless start clean; zero console errors; dossier byte-identical x2.
+
+## v3 iteration (13 Dec 2026 ~08:10 WIB, local commit only — not pushed/submitted)
+Round results: round 1 rank 2,653/9,797 (56.8%), round 2 rank 6,194/10,918 —
+far outside the paid 50. Judge-view diagnosis: cover readable but the player
+small, shot 3 near-duplicate of the cover, depth numbers modest. v3 adds real
+depth and visible drama:
+- 4th warden kind, the Bellringer (wings 10-12, Time Trial, late Endless now
+  field 4 wardens): tolls every 18 s, all Hunters chase for 4 s. Bell +
+  sluice sounds synthesised in audio.js.
+- 24 sluice wheels (2 per wing, BFS-placed mid-distance): stepping on one
+  drains the tide back 16% of the limit (+75), panel counter + minimap dots.
+- 4th mode, Daily Chart (date-seeded wing, same for everyone).
+- Exit beacon beam, danger vignette as the tide closes in, label pills
+  clamped inside the maze frame, title card scrollbar removed.
+- Screenshots re-rendered: cover = wing 10 hero (all 4 warden kinds in the
+  legend, sluice wheel labelled, key held, EXIT beam); shot 3 is now the
+  Bellringer moment in Time Trial (tide gauge red, 00:19 left, hearts 2/3)
+  instead of a near-duplicate play shot. 1280x720 JPEG, 151-201 KiB.
+Tests: solvability 270/270 (4 modes x wings x 5 seeds; exit/key/pages/both
+sluices BFS-reachable, warden posts placed); headless Chrome playthrough
+title -> sluice turned (tide bonus) -> key -> gate -> complete + medal ->
+next wing; 4 warden kinds present wing 10; forced Bellringer toll wakes
+Hunters; Daily/Time Trial/Endless start clean; tide game over -> retry;
+zero console errors; dossier byte-identical x2.
+Proposed title (192 chars): INKBOUND FLOOD: chart a drowning labyrinth before the tide takes the map - 12 wings, 4 warden kinds, 24 sluice wheels that drain the tide, an ink map that fills as you walk, 4 modes, 36 medals
